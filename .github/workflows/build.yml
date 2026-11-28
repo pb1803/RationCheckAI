@@ -1,0 +1,76 @@
+name: Verify and build
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.32.8'
+          channel: stable
+          cache: true
+      - run: bash scripts/bootstrap.sh android
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter test
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RationCheck-Android
+          path: build/app/outputs/flutter-apk/app-release.apk
+      - name: Publish installable APK
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk RationCheckAI.apk
+          gh release create "android-${GITHUB_RUN_NUMBER}" RationCheckAI.apk --target "$GITHUB_SHA" --title "RationCheck AI Android build ${GITHUB_RUN_NUMBER}" --notes "Automated APK; physical device speech validation remains required." --latest
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.32.8'
+          channel: stable
+      - run: bash scripts/bootstrap.sh web
+      - run: flutter build web --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RationCheck-Web
+          path: build/web
+  ios:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.32.8'
+          channel: stable
+      - run: bash scripts/bootstrap.sh ios
+      - run: flutter build ios --release --no-codesign
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RationCheck-iOS-unsigned
+          path: build/ios/iphoneos/Runner.app
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build
+      - run: curl --fail --retry 12 --retry-connrefused --retry-delay 3 http://localhost:3000/health
+      - run: curl --fail http://localhost:3000/ | grep 'RationCheck AI'
+      - if: always()
+        run: docker compose down

@@ -1,0 +1,8 @@
+.dart_tool/
+build/
+.flutter-plugins*
+.idea/
+*.iml
+.env
+android/local.properties
+ios/Pods/
