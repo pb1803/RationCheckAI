@@ -4,6 +4,12 @@
 
 Flutter voice-first prototype for Maharashtra NFSA beneficiaries. Compare base entitlement, receipt quantity and reported actual receipt. PHH: 5 kg per eligible member; AAY: 35 kg per household. Partial collections do not establish a monthly shortfall. All receipt/received figures are user-reported, not government API data or proof of fraud.
 
+## Version 2 — Document and conversational intelligence
+
+The app includes local mobile OCR, web OCR via the Docker service, source-linked multilingual knowledge retrieval, optional local Ollama generation, confirm-before-use card and model proposals, and hands-free follow-ups. See [engineering audit](docs/AUDIT_V2.md).
+
+For optional model mode: `docker compose --profile ai up --build`. The model-init service downloads Qwen 2.5 3B; model mode requires successful download and sufficient RAM. In web settings enable the model; mobile requires a trusted HTTPS server URL. No public model endpoint or secret keys are embedded. The local mode is bounded retrieval and structured data extraction, not a general LLM. For web upload, consent to processing by the local server. Mobile OCR is on-device.
+
 ## Run without API keys
 
 ```sh
@@ -33,8 +39,8 @@ Choose Marathi; tap microphone and say "माझ्या पावतीवर
 
 - Official rules: https://mahafood.gov.in/en/national-food-security-act-2013/
 - Official grievance guidance: https://mahafood.gov.in/en/grievance-redressal/
-- Maharashtra base NFSA rules only. No live eligibility lookup, OCR, government API, or automatic grievance submission. No Aadhaar, account or server-side storage.
-- Session data is held in memory. Speech providers may process audio externally. No claims of independent verification or guaranteed mixed-accent recognition.
+- Maharashtra base NFSA rules only. No live eligibility lookup, government API, PDF ingestion, or automatic grievance submission. OCR supports photos only and is not an authenticity check. No Aadhaar, account or server-side storage.
+- Session data is held in memory. Speech providers may process audio externally. No claims of independent verification or guaranteed mixed-accent recognition. Optional model mode transmits redacted conversation and non-identifier fields only after user enables it; never use untrusted servers. Redaction is best-effort, so do not say personal IDs or names when using model mode.
 - Manual voice testing required on Android/iOS/web; do not treat CI as evidence of live speech performance.
 
 ## Launch plan
