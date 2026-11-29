@@ -63,7 +63,6 @@ class Assistant {
  CardReading? card;
  List<Knowledge> sources=[];
  String? previous;
- String? pendingModelReply;
  Map<String,dynamic>? proposal;
  String mode='Local knowledge';
  String t(String e,String h,String m)=>session.t(e,h,m);
@@ -81,13 +80,13 @@ class Assistant {
  if(n.isEmpty)return session.invalid();
  if(session.has(n,['restart','start over','फिर से शुरू','पुन्हा सुरू'])){clear();return session.handle(input);}
  if(session.has(n,['use card','confirm card','use document','कार्ड वापरा','कार्ड सही','कार्ड की पुष्टि']))return applyCard()??cardSummary();
- if(session.has(n,['my card','read card','card details','कार्ड की जानकारी','कार्डाची माहिती'])){sources=[knowledge[4]];return cardSummary();}
+ if(session.has(n,['read card','card details','कार्ड की जानकारी','कार्डाची माहिती'])||n=='my card'){sources=[knowledge[4]];return cardSummary();}
  if(proposal!=null&&(session.yes(n)||session.no(n))){final p=proposal!;proposal=null;if(session.no(n))return t('Discarded the suggestion. Tell me what to change.','सुझाव हटा दिया। क्या बदलना है?','सूचना रद्द केली. काय बदलायचे ते सांगा.');
  final a=session.audit;final cat=p['category'];if(cat=='PHH'||cat=='AAY'){a.category=cat;if(cat=='AAY')a.members=null;}if(p['members'] is int&&a.category!='AAY')a.members=p['members'] as int;if(p['month'] is String)a.month=p['month'] as String;if(p['recorded'] is num)a.recorded=(p['recorded'] as num).toDouble();if(p['received'] is num)a.received=(p['received'] as num).toDouble();if(p['full_month'] is bool)a.fullMonth=p['full_month'] as bool;session.advance();return session.prompt;}
  if(proposal!=null)proposal=null;
- final question=input.contains('?')||session.has(n,['how','why','what','where','can i','कितना','किती','क्यों','कसे','कुठे','क्या','काय','कैसे','मग','tell me','explain','समझा','सांगा']);
+ final question=input.contains('?')||RegExp(r'\b(how|why|what|where|can i|tell me|explain|is it|does it)\b').hasMatch(n)||session.has(n,['कितना','किती','क्यों','कसे','कुठे','क्या','काय','कैसे','मग','समझा','सांगा']);
  final matches=retrieve(n,previous:question?previous:null);
- if(matches.isNotEmpty&&(question||matches.first.id=='grievance'||matches.first.id=='price'||matches.first.id=='portability'||matches.first.id=='services'||matches.first.id=='partial')){
+ if(matches.isNotEmpty&&(question||matches.first.id=='grievance'||matches.first.id=='price'||matches.first.id=='portability'||matches.first.id=='services'||(matches.first.id=='partial'&&!session.has(n,['partial collection','one installment','one instalment','एक किस्त','एक फेरी'])))){
  sources=matches;previous=matches.first.id;final contextual=session.audit.entitlement;
  final detail=matches.any((k)=>k.id=='entitlement')&&contextual!=null?t(' With your currently stated category and member count, the base entitlement is ${kg(contextual)} kg per month.',' आपके बताए विवरण से मूल हक ${kg(contextual)} किलो प्रति माह है।',' तुम्ही सांगितलेल्या माहितीनुसार मूळ हक्क दरमहा ${kg(contextual)} किलो आहे.'):'';return matches.map((k)=>k.answer(session.lang)).join(' ')+detail;
  }
@@ -98,11 +97,15 @@ class Assistant {
  final count=int.tryParse(member?.group(1)??before?.group(1)??'');
  final month=session.parseMonth(n);
  var changed=false;final catPresent=cat=='PHH'||cat=='AAY';
- if(catPresent&&n.split(' ').length>2){a.category=cat;if(cat=='AAY')a.members=null;changed=true;}
+ if(catPresent&&!session.has(n,['not phh','not aay','phh or aay','aay or phh'])){a.category=cat;if(cat=='AAY')a.members=null;changed=true;}
  if(count!=null&&count>0&&a.category!='AAY'){a.members=count;changed=true;}
- if(month!=null&&n.split(' ').length>3){a.month=month;changed=true;}
+ if(month!=null){a.month=month;changed=true;}
  if(session.has(n,['whole month','full month','पूरे महीने','पूर्ण महिना','संपूर्ण महिना'])&&!session.has(n,['not','partial','नहीं','नाही'])){a.fullMonth=true;changed=true;}
  if(session.has(n,['partial collection','one installment','one instalment','एक किस्त','एक फेरी'])){a.fullMonth=false;changed=true;}
+ final receipt=RegExp(r'\b(receipt|recorded)\b').hasMatch(n)||session.has(n,['पावती','रसीद','पर्ची']);
+ final received=RegExp(r'\b(received|got|delivered)\b').hasMatch(n)||session.has(n,['मिळाले','मिळालं','मिले','मिला','प्रत्यक्ष']);
+ final values=quantities(n).where((v)=>v>=0&&v<=500).toList();
+ if(receipt!=received&&values.length==1){if(receipt){a.recorded=values.single;}else{a.received=values.single;}changed=true;}
  if(changed){
  final pair=RegExp(r'(receipt|पावती|रसीद|recorded).*?(but|पण|लेकिन|मगर|परंतु)').firstMatch(n);
  if(pair!=null){final left=n.substring(pair.start,pair.end);final right=n.substring(pair.end);final x=quantities(left).where((v)=>v>=0&&v<=500).toList();final y=quantities(right).where((v)=>v>=0&&v<=500).toList();if(x.length==1&&y.length==1){a.recorded=x.single;a.received=y.single;}}
@@ -110,7 +113,9 @@ class Assistant {
  }
  if(question){return null;}
  final oldStage=session.stage;final result=session.handle(input);
- if(session.stage!=oldStage||session.reportRequested||!result.startsWith(session.invalid().split(' ').first))return result;
+ if(session.stage!=oldStage||session.reportRequested||result==session.ambiguous())return result;
+ if(session.isResult&&!session.has(n,['repeat','दोहराओ','पुन्हा सांगा']))return null;
+ if(result!=session.invalid()&&!result.endsWith(session.invalid()))return result;
  return null;
  }
  String fallback()=>t('I could not resolve that confidently. Ask about entitlement, card services, portability, prices, complaints, or tell me the missing detail.','मैं इसे भरोसे से नहीं समझ पाया। हक, कार्ड सेवा, पोर्टेबिलिटी, कीमत, शिकायत या बाकी जानकारी के बारे में बताएं।','हे खात्रीने समजले नाही. हक्क, कार्ड सेवा, पोर्टेबिलिटी, किंमत, तक्रार किंवा उरलेली माहिती सांगा.')+' '+session.prompt;

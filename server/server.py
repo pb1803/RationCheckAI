@@ -15,7 +15,7 @@ RULES = [
 def retrieve(query):
     tokens=set(re.findall(r'\w+', query.lower()))
     scored=sorted(RULES,key=lambda r:len(tokens.intersection(r[3].split())),reverse=True)
-    return [{"id":r[0],"url":r[1],"fact":r[2]} for r in scored[:4]]
+    return [{"id":r[0],"url":r[1],"fact":r[2]} for r in scored if tokens.intersection(r[3].split())][:4]
 def clean(value):
     return re.sub(r'(?:\d[ -]?){8,}', '[redacted]',str(value))[:1600]
 def ask_model(data):
