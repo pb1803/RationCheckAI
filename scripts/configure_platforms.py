@@ -17,7 +17,7 @@ if p.exists():
     ET.indent(tree,space='    ');tree.write(p,encoding='utf-8',xml_declaration=True)
     for gradle in [root/'android/app/build.gradle.kts',root/'android/app/build.gradle']:
         if gradle.exists():
-            s=gradle.read_text().replace('minSdk = flutter.minSdkVersion','minSdk = 23').replace('minSdkVersion flutter.minSdkVersion','minSdkVersion 23');gradle.write_text(s)
+            s=gradle.read_text().replace('minSdk = flutter.minSdkVersion','minSdk = 24').replace('minSdkVersion flutter.minSdkVersion','minSdkVersion 24').replace('compileSdk = flutter.compileSdkVersion','compileSdk = 36').replace('compileSdkVersion flutter.compileSdkVersion','compileSdkVersion 36').replace('ndkVersion = flutter.ndkVersion','ndkVersion = "27.0.12077973"').replace('ndkVersion flutter.ndkVersion','ndkVersion "27.0.12077973"');gradle.write_text(s)
 p=root/'ios/Runner/Info.plist'
 if p.exists():
     with p.open('rb') as f: data=plistlib.load(f)
